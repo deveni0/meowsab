@@ -683,7 +683,7 @@ declare const registry: {
         };
     };
     readonly "union-v": {
-        readonly url: "https://vii7-apis.vercel.app/api";
+        readonly url: "https://vexm-api.vercel.app/api";
         readonly endpoints: {
             readonly tiktok: "/tt";
             readonly instagram: "/ig";
