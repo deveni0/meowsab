@@ -21,6 +21,7 @@ declare const ConfigSchema: z.ZodObject<{
         retry_delay: z.ZodDefault<z.ZodNumber>;
         retry_attempts: z.ZodDefault<z.ZodNumber>;
     }, z.core.$strip>>;
+    sub_only: z.ZodDefault<z.ZodBoolean>;
     login: z.ZodDefault<z.ZodObject<{
         method: z.ZodDefault<z.ZodEnum<{
             pair: "pair";
@@ -100,6 +101,7 @@ declare const Misc: {
     }>;
     isValidUrl: (url: string) => boolean;
     syntax: (lg: string, code: string) => Block[];
+    waVersion: (lib: any) => Promise<number[]>;
 };
 
 declare function getMediaSize(msg: any): number;
@@ -656,6 +658,10 @@ declare const Scrape: {
         image: string;
         session: string | undefined;
     }>;
+    youtube: (url: string, opts?: {
+        format?: "mp3" | "audio" | "mp4" | "video";
+        quality?: "low" | "high";
+    }) => Promise<string>;
 };
 
 type Params = Record<string, unknown>;
@@ -727,11 +733,12 @@ declare const ClientConfigSchema: z.ZodObject<{
     root: z.ZodDefault<z.ZodString>;
     storage: z.ZodDefault<z.ZodEnum<{
         json: "json";
-        sqlite: "sqlite";
         auto: "auto";
+        sqlite: "sqlite";
     }>>;
     code: z.ZodOptional<z.ZodString>;
     max: z.ZodDefault<z.ZodNumber>;
+    boot_concurrency: z.ZodDefault<z.ZodNumber>;
     main: z.ZodAny;
     settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodAny>>;
 }, z.core.$strip>;
