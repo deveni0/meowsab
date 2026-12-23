@@ -21,7 +21,8 @@ declare const ConfigSchema: z.ZodObject<{
         retry_delay: z.ZodDefault<z.ZodNumber>;
         retry_attempts: z.ZodDefault<z.ZodNumber>;
     }, z.core.$strip>>;
-    sub_only: z.ZodDefault<z.ZodBoolean>;
+    standalone: z.ZodDefault<z.ZodBoolean>;
+    sub_only: z.ZodOptional<z.ZodBoolean>;
     login: z.ZodDefault<z.ZodObject<{
         method: z.ZodDefault<z.ZodEnum<{
             pair: "pair";
