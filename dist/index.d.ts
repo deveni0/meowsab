@@ -101,7 +101,7 @@ declare const Misc: {
     }>;
     isValidUrl: (url: string) => boolean;
     syntax: (lg: string, code: string) => Block[];
-    waVersion: (lib: any) => Promise<number[]>;
+    waVersion: (lib: any, explicit?: any) => Promise<number[]>;
 };
 
 declare function getMediaSize(msg: any): number;
