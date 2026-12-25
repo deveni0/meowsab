@@ -40,6 +40,11 @@ declare const ConfigSchema: z.ZodObject<{
         maximum_size: z.ZodDefault<z.ZodNumber>;
         ttl_seconds: z.ZodDefault<z.ZodNumber>;
     }, z.core.$strip>>;
+    dns: z.ZodDefault<z.ZodObject<{
+        fallback: z.ZodDefault<z.ZodBoolean>;
+        providers: z.ZodDefault<z.ZodArray<z.ZodString>>;
+        timeout: z.ZodDefault<z.ZodNumber>;
+    }, z.core.$strip>>;
     owners: z.ZodDefault<z.ZodArray<z.ZodObject<{
         username: z.ZodOptional<z.ZodString>;
         status: z.ZodDefault<z.ZodBoolean>;
@@ -77,6 +82,7 @@ declare class Client {
         ip?: string;
         port: number;
         loggers?: boolean;
+        web?: string;
     }): Promise<hono.Hono<hono_types.BlankEnv, hono_types.BlankSchema, "/">>;
     buyer(options: {
         token: string;
@@ -825,6 +831,8 @@ declare class SubBots {
         bots: number;
         removed: number;
     }>;
+    startBot(key: string): Promise<boolean>;
+    stopBot(key: string): boolean;
     start(): Promise<void>;
     stop(): Promise<void>;
     private find;
