@@ -32,7 +32,7 @@ Runs on every message before command matching. This one deletes links in groups.
 // plugins/nolinks.js
 export default {
   auto: true,
-  priority: 1,                       // lower runs first among autos
+  priority: 1,                       // higher runs first among autos
   run: async (m) => {
     if (!m.isGroup || !m.text || m.isOwner) return;
     if (/https?:\/\//.test(m.text)) {
@@ -45,27 +45,103 @@ export default {
 
 ## Metadata
 
+Every field is optional. Declare them on the exported function, or on the exported object next to `run`. A field that is set is enforced; nothing here is decoration.
+
+### What it answers to
+
+| field | type | default | meaning |
+|---|---|---|---|
+| `command` | string, RegExp, or array | none | names it answers to, lowercased for matching |
+| `event` | string or array | none | events it listens to instead of commands |
+| `auto` | boolean | `false` | runs on every message before command matching |
+
+A plugin is one of the three. `auto` wins over `event`, and `event` wins over `command`, so a plugin with both `auto` and `command` never answers the command.
+
+### Ordering and listings
+
+| field | type | default | meaning |
+|---|---|---|---|
+| `priority` | number | `0` | higher runs first among `before` hooks, autos and event handlers, and wins a command claimed by two files |
+| `hidden` | boolean | `false` | kept out of `commands()` and search |
+
+Equal priorities keep the order the files were loaded in, which is alphabetical.
+
+### Who may run it
+
+| field | type | default | meaning |
+|---|---|---|---|
+| `owner` | boolean | `false` | only owners |
+| `admin` | boolean | `false` | the sender must be a group admin |
+| `botAdmin` | boolean | `false` | the bot must be a group admin |
+
+### Which chats it answers in
+
+| field | type | default | meaning |
+|---|---|---|---|
+| `allowed` | string or array | none | only these chats |
+| `denied` | string or array | none | never these chats |
+
+An entry matches a chat by its jid (`111@s.whatsapp.net`), by the bare phone number (`111`), or by a jid suffix (`@g.us` for every group). `allowed` is checked first, then `denied`.
+
+### Where it may run
+
+| field | type | default | meaning |
+|---|---|---|---|
+| `group` | boolean | unset | `true` only in groups, `false` only in direct chats, unset anywhere |
+| `private` | boolean | unset | `true` only in direct chats, `false` only in groups |
+
+They are two ways of saying the same thing, and a plugin that says both `group: true` and `private: true` is refused at load with the reason, as is `admin` with `private: true`.
+
+### How it runs
+
+| field | type | default | meaning |
+|---|---|---|---|
+| `prefixe` | boolean | `true` | `false` means it runs without a prefix |
+| `cooldown` | number (seconds) | none | per sender, owners exempt, starts only after every check passes |
+| `timeout` | number (seconds) | none | the handler is given this long, then the attempt counts as failed |
+| `retry` | number | `0` | how many more times to run the handler after it throws |
+| `disabled` | boolean | `false` | loaded but never run, owners exempt |
+| `noSub` | boolean | `false` | never runs on a sub-bot |
+| `exclusive` | boolean | `false` | one run at a time per bot, released after the handler or 10 minutes |
+
+A handler is tried `1 + retry` times, and each attempt is capped by `timeout` when it is set. When every attempt fails, the error is logged with the file name and the client gets an `error` event; the next message is handled as usual.
+
+### Hooks
+
 | field | type | meaning |
 |---|---|---|
-| `command` | string, RegExp, or array | command names it answers to |
-| `event` | string or array | events it listens to instead of a command |
-| `auto` | boolean | runs on every message before command matching |
-| `priority` | number | order among autos and event handlers |
-| `owner` | boolean | only owners may run it |
-| `prefixe` | boolean | `false` means it runs without a prefix |
-| `group` | boolean | groups only |
-| `private` | boolean | direct chats only |
-| `admin` | boolean | sender must be a group admin |
-| `botAdmin` | boolean | the bot must be a group admin |
-| `cooldown` | number (seconds) | per sender, owners exempt |
-| `hidden` | boolean | kept out of listings |
-| `disabled` | boolean | loaded but never run |
-| `noSub` | boolean | never runs on a sub-bot |
-| `exclusive` | boolean | one run at a time per bot |
-| `before` | function | `(m, ctx)`, returning `false` stops the message |
-| `after` | function | `(m, ctx)`, runs after the handler |
+| `before` | `(m, ctx)` | runs before command matching, returning `false` stops the message |
+| `after` | `(m, ctx)` | runs after the handler, even when the handler throws |
 
-The loader also skips anything containing WhatsApp's own newsletter and unfollow tokens (`9767147403369991`, `xwa2_newsletter_leave_v2`, `UNFOLLOW`), whether in a command name or anywhere in the file, and warns about it at load.
+One message, in order:
+
+1. `before` hooks, highest `priority` first
+2. `auto` plugins, highest `priority` first, `false` or `"stop"` ends the chain
+3. command matching, then the restriction checks
+4. the handler, retried up to `retry` times and capped by `timeout`
+5. `after`, even when the handler threw
+
+The text is parsed once, before the hooks, and the same `ctx` is handed to every step. A `before` hook sees the candidate command, so `ctx.command` is the first word and `ctx.args` what follows it. The handler and `after` see the command that actually matched, so a regex plugin sees its pattern in `ctx.command`.
+
+A hook is never mistaken for the handler: an object export picks its handler by name (`handler`, `run`, `execute`, `main`) whatever the order of the keys.
+
+## One broken file does not stop the others
+
+Loading is per file. A plugin that throws while it is evaluated, fails validation, exports no handler, or does not finish importing within `plugin_import_timeout` (5 seconds by default) is skipped. The file keeps the version that worked before it changed, if there was one, and every other plugin loads and runs.
+
+Skipped files are printed once, after the load, with the reason:
+
+```
+⚠ 2 plugins skipped, the rest loaded:
+  • ./plugins/broken.js: Unexpected token '}'
+  • ./plugins/half.js: invalid metadata: command: Invalid input
+```
+
+`client.plug().failures()` returns the same list as `[{ file, reason }]`, and `stats().failed` counts it. `client.plug().add(name, code)` returns the reason when the code it is given does not load, instead of writing a file that cannot work.
+
+A command that throws while it runs is logged with its file name, and the message after it is handled as usual.
+
+`npm test` runs this against the fixtures in `test/fixtures/plugins`, which are broken in every one of those ways on purpose.
 
 ## The message object
 

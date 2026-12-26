@@ -20,6 +20,7 @@
 | `login.method` | `"qr"` | `"qr"` or `"pair"` |
 | `login.number` | none | phone number for `pair` |
 | `login.code` | none | fixed pairing code for `pair` |
+| `login.interactive` | `false` | ask for the method, and the number for a pairing code, in a menu instead of reading them here |
 | `reconnect.retry_delay` | `3000` | base delay in ms between reconnects |
 | `reconnect.retry_attempts` | `5` | fast reconnects before the capped steady delay |
 | `standalone` | `false` | run without a main socket, sub-bots only |
@@ -32,9 +33,29 @@
 | `dns.timeout` | `2000` | ms per attempt |
 | `owners` | `[]` | `[{ jid, lid, username, name, status }]`, matched against the sender |
 | `enable_logs` | `true` | print each handled message |
+| `plugin_import_timeout` | `5000` | ms one plugin file may take to import before it is skipped |
 | `logging.logger_baileys` | `pino({ level: "silent" })` | the logger handed to Baileys |
 | `logging.logger_meowsab` | `"cat"` | banner style |
 | `info` | none | any record, passed to plugins as `ctx.info` |
+
+## Interactive login
+
+With `login: { interactive: true }` the connection method does not have to be in the config. Before the socket is built, the framework shows a small mark and a menu:
+
+1. QR code, or pairing code
+2. for a pairing code, the phone number with its country code, checked with `libphonenumber-js` before it is accepted
+
+The answer is written into `login.method` and `login.number` for that run, so the rest of the flow is unchanged: the QR is printed, or the pairing code is requested, exactly as it is today.
+
+It only asks when the session is not registered yet. A session that already works is never interrupted by a menu.
+
+It never blocks a process that cannot answer:
+
+- no terminal (`process.stdin` or `process.stdout` is not a TTY, which is every container started without `-it`): it says so and uses `login.method` from the config
+- `enquirer` not installed: it says `interactive login needs enquirer, run: npm i enquirer` and uses the config
+- cancelled with Ctrl-C: it says so and uses the config
+
+`enquirer` is an optional peer dependency, like `better-sqlite3` and `ioredis`, so a project that does not want the menu does not have to install it. The menu is also exported as `interactive_login(client)`, which returns `{ method, number? }` or `null`.
 
 ## Socket version precedence
 

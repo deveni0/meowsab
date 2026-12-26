@@ -30,6 +30,7 @@ declare const ConfigSchema: z.ZodObject<{
         }>>;
         code: z.ZodOptional<z.ZodString>;
         number: z.ZodOptional<z.ZodCoercedString<unknown>>;
+        interactive: z.ZodDefault<z.ZodBoolean>;
     }, z.core.$strip>>;
     logging: z.ZodDefault<z.ZodObject<{
         logger_baileys: z.ZodDefault<z.ZodAny>;
@@ -54,11 +55,114 @@ declare const ConfigSchema: z.ZodObject<{
     }, z.core.$strict>>>;
     enable_logs: z.ZodDefault<z.ZodBoolean>;
     plugsdir: z.ZodOptional<z.ZodString>;
+    plugin_import_timeout: z.ZodDefault<z.ZodNumber>;
     prefix: z.ZodDefault<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
     info: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodAny>>;
 }, z.core.$strip>;
 
 type ConfigTypes = z.infer<typeof ConfigSchema>;
+
+declare const ClientConfigSchema: z.ZodObject<{
+    root: z.ZodDefault<z.ZodString>;
+    storage: z.ZodDefault<z.ZodEnum<{
+        json: "json";
+        auto: "auto";
+        sqlite: "sqlite";
+    }>>;
+    code: z.ZodOptional<z.ZodString>;
+    max: z.ZodDefault<z.ZodNumber>;
+    boot_concurrency: z.ZodDefault<z.ZodNumber>;
+    main: z.ZodAny;
+    settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodAny>>;
+}, z.core.$strip>;
+type ClientConfig = z.infer<typeof ClientConfigSchema>;
+type ClientConfigInput = z.input<typeof ClientConfigSchema>;
+interface BotInfo {
+    id: string;
+    name: string;
+    phone: string;
+    lid: string | null;
+    connected: boolean;
+    messages: number;
+    socket: () => Promise<any>;
+}
+interface ClientEvents {
+    message: (sock: any, msg: any) => void;
+    ready: (sock: any) => void;
+    close: (sock: any, code?: number) => void;
+    pairing: (code: string, phone: string) => void;
+    qr: (qr: string, phone: string) => void;
+    removed: (phone: string) => void;
+}
+type EventPool = {
+    [K in keyof ClientEvents]?: ClientEvents[K][];
+};
+type Bot = {
+    id: string;
+    phone: string;
+    dir: string;
+    sock: any;
+    session: any;
+    connected: boolean;
+    registered: boolean;
+    pairingCode: string | null;
+    stopped: boolean;
+    dead: boolean;
+    retries: number;
+    erased: boolean;
+    idle: boolean;
+    idleAt: number;
+    createdAt: number;
+    gen: number;
+    messages: number;
+    since: number;
+};
+interface BotsFull {
+    full: true;
+    count: number;
+    max: number;
+}
+type AddResult = string | null | BotsFull;
+
+declare class SubBots {
+    config: ClientConfig;
+    bots: Map<string, Bot>;
+    started: boolean;
+    sweep: NodeJS.Timeout | null;
+    main: any;
+    listeners: EventPool;
+    private ctx;
+    private sys;
+    constructor(config: ClientConfigInput);
+    get count(): number;
+    get max(): number;
+    get full(): boolean;
+    on<K extends keyof ClientEvents>(event: K, fn: ClientEvents[K]): this;
+    off<K extends keyof ClientEvents>(event: K, fn: ClientEvents[K]): this;
+    addBot(phone: string): Promise<AddResult>;
+    list(): BotInfo[];
+    stats(): {
+        total: number;
+        connected: number;
+        stopped: number;
+        messages: number;
+        max: number;
+        full: boolean;
+    };
+    get(key: string): BotInfo | null;
+    socket(key: string): Promise<any>;
+    remove(key: string): Promise<boolean>;
+    removeAll(): Promise<void>;
+    clear(key?: string, hours?: number): Promise<{
+        bots: number;
+        removed: number;
+    }>;
+    startBot(key: string): Promise<boolean>;
+    stopBot(key: string): boolean;
+    start(): Promise<void>;
+    stop(): Promise<void>;
+    private find;
+}
 
 declare class Client {
     private config;
@@ -70,6 +174,10 @@ declare class Client {
     session: any;
     premium: boolean;
     group_cache: any;
+    private _subs;
+    get subs(): SubBots;
+    set subs(manager: SubBots | undefined);
+    register_subs(manager: SubBots): void;
     private _update;
     get update(): Record<string, any>;
     constructor(config: ConfigTypes);
@@ -77,6 +185,7 @@ declare class Client {
     push(event: string, ...args: any[]): Promise<void>;
     connect(): Promise<void>;
     socket(): Promise<any>;
+    boot_subs(): Promise<void>;
     commands(query?: string): Promise<any>;
     server(options: {
         ip?: string;
@@ -736,106 +845,19 @@ declare const Api: {
     name<K extends ApiName>(name: K): Promise<Built<Registry[K]["endpoints"]>>;
 };
 
-declare const ClientConfigSchema: z.ZodObject<{
-    root: z.ZodDefault<z.ZodString>;
-    storage: z.ZodDefault<z.ZodEnum<{
-        json: "json";
-        auto: "auto";
-        sqlite: "sqlite";
-    }>>;
-    code: z.ZodOptional<z.ZodString>;
-    max: z.ZodDefault<z.ZodNumber>;
-    boot_concurrency: z.ZodDefault<z.ZodNumber>;
-    main: z.ZodAny;
-    settings: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodAny>>;
-}, z.core.$strip>;
-type ClientConfig = z.infer<typeof ClientConfigSchema>;
-type ClientConfigInput = z.input<typeof ClientConfigSchema>;
-interface BotInfo {
-    id: string;
-    name: string;
-    phone: string;
-    lid: string | null;
-    connected: boolean;
-    messages: number;
-    socket: () => Promise<any>;
-}
-interface ClientEvents {
-    message: (sock: any, msg: any) => void;
-    ready: (sock: any) => void;
-    close: (sock: any, code?: number) => void;
-    pairing: (code: string, phone: string) => void;
-    qr: (qr: string, phone: string) => void;
-    removed: (phone: string) => void;
-}
-type EventPool = {
-    [K in keyof ClientEvents]?: ClientEvents[K][];
+type LoginChoice = {
+    method: 'qr' | 'pair';
+    number?: string;
 };
-type Bot = {
-    id: string;
-    phone: string;
-    dir: string;
-    sock: any;
-    session: any;
-    connected: boolean;
-    registered: boolean;
-    pairingCode: string | null;
-    stopped: boolean;
-    dead: boolean;
-    retries: number;
-    erased: boolean;
-    idle: boolean;
-    idleAt: number;
-    createdAt: number;
-    gen: number;
-    messages: number;
-    since: number;
-};
-interface BotsFull {
-    full: true;
-    count: number;
-    max: number;
-}
-type AddResult = string | null | BotsFull;
+declare const interactive_login: (client: any) => Promise<LoginChoice | null>;
 
-declare class SubBots {
-    config: ClientConfig;
-    bots: Map<string, Bot>;
-    started: boolean;
-    sweep: NodeJS.Timeout | null;
-    main: any;
-    listeners: EventPool;
-    private ctx;
-    private sys;
-    constructor(config: ClientConfigInput);
-    get count(): number;
-    get max(): number;
-    get full(): boolean;
-    on<K extends keyof ClientEvents>(event: K, fn: ClientEvents[K]): this;
-    off<K extends keyof ClientEvents>(event: K, fn: ClientEvents[K]): this;
-    addBot(phone: string): Promise<AddResult>;
-    list(): BotInfo[];
-    stats(): {
-        total: number;
-        connected: number;
-        stopped: number;
-        messages: number;
-        max: number;
-        full: boolean;
-    };
-    get(key: string): BotInfo | null;
-    socket(key: string): Promise<any>;
-    remove(key: string): Promise<boolean>;
-    removeAll(): Promise<void>;
-    clear(key?: string, hours?: number): Promise<{
-        bots: number;
-        removed: number;
-    }>;
-    startBot(key: string): Promise<boolean>;
-    stopBot(key: string): boolean;
-    start(): Promise<void>;
-    stop(): Promise<void>;
-    private find;
-}
+declare const pair_when_ready: (socket: any, options: {
+    number: number;
+    code?: string;
+}) => () => void;
+declare const pari: (client: any, options: {
+    number: number;
+    code?: string;
+}) => Promise<any>;
 
-export { Api, Client, Misc, Scrape, SubBots, Utils };
+export { Api, Client, Misc, Scrape, SubBots, Utils, interactive_login, pair_when_ready, pari };

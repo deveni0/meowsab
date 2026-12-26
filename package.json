@@ -1,6 +1,6 @@
 {
   "name": "meowsab",
-  "version": "2.6.2",
+  "version": "2.6.3",
   "description": "A professional and powerful WhatsApp bot framework built on Baileys. Create sophisticated bots with ease - just initialize the bot, define your message handlers and routes, and you're ready to go. Features built-in keyboard system, message parsing, middleware support, and comprehensive event handling for building production-ready WhatsApp bots.",
   "license": "MIT",
   "keywords": [
@@ -40,7 +40,7 @@
         "default": "./dist/index.cjs"
       }
     },
-    "./safe": "./safe.js"
+    "./safe": "./exports/safe.js"
   },
   "dependencies": {
     "@distube/ytdl-core": "^5.2.3",
