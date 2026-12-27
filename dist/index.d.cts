@@ -812,7 +812,7 @@ declare const registry: {
         };
     };
     readonly emam: {
-        readonly url: "https://emam-api-test.vercel.app/home";
+        readonly url: "https://api.itsemam.cv/home";
         readonly endpoints: {
             readonly tiktok: "/download/tiktok";
         };
