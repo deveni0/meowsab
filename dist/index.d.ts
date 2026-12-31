@@ -108,6 +108,7 @@ type Bot = {
     pairingCode: string | null;
     stopped: boolean;
     dead: boolean;
+    authRetry: boolean;
     retries: number;
     erased: boolean;
     idle: boolean;

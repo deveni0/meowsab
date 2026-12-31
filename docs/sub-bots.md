@@ -100,7 +100,7 @@ Sending as a sub-bot is not an API route: `messages/*` sends from the main socke
 
 `boot_concurrency` limits how many sockets open at once during `start()`, which matters on a small box: 60 sockets opening together is 60 handshakes and 60 sqlite files at the same moment.
 
-A sweep runs every 5 minutes. It erases bots that never paired (older than 10 minutes, not registered, not connected) and bots that are stopped, dead and have no socket, then purges stale temp keys at most once an hour. When a bot is logged out with 401, the manager removes it.
+A sweep runs every 5 minutes. It erases only bots that never paired (older than 10 minutes, not registered, not connected), then purges stale temp keys at most once an hour. A paired bot keeps its folder even when it is stopped or dead. When a bot gets a 401, a stream conflict is retried once after about 40 seconds on the same credentials from a `creds.bak` copy; a genuine logout or a second 401 marks it dead and halts it without deleting its folder.
 
 ## Standalone mode
 

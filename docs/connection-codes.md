@@ -6,7 +6,7 @@ Baileys reports a close as `lastDisconnect.error.output.statusCode`. The framewo
 
 | code | Baileys meaning | what the framework does | what you should do |
 |---|---|---|---|
-| `401` | `loggedOut`, the credentials are no longer valid | logs `Authentication failed`, does not reconnect. The main socket stays down until something calls `connect()`; a sub-bot is removed by the manager | pair the account again, or delete the session folder |
+| `401` | `loggedOut`, the credentials are no longer valid; baileys also reports a duplicate socket on the same credentials as a stream conflict 401 | logs `Authentication failed`. A stream conflict backs the bot folder up to `creds.bak` and reconnects once after about 40 seconds on the same credentials; a genuine logout or a second 401 does not reconnect, and a sub-bot is marked dead with its folder kept on disk | pair the account again, or delete the session folder |
 | `403` | `forbidden`, the account is not allowed to connect | logs `Authentication failed`, does not reconnect | same as 401: the session is not usable any more |
 | `408` | `timedOut`, usually the network or the resolver is gone | logs `Request timeout` at warn level and reconnects on the normal ramp, with jitter | nothing, unless it repeats, then look at the network and the DNS section below |
 | `428` | Baileys' own `connectionClosed`, an ordinary closed socket that can be reopened. Not HTTP precondition required | logs `Connection closed` at warn level and reconnects | nothing |

@@ -70,7 +70,7 @@ Run the sub-bot fleet with no main account attached and keep the plugin engine a
 
 ### Resilience
 
-A reconnect ramp that doubles and then holds a capped delay, jittered so a fleet that lost its sockets together does not retry in lockstep. 401 and 403 stop, 440 backs off for 30 to 60 seconds so it does not fight another client, and a DNS fallback asks over HTTPS when the system resolver fails.
+A reconnect ramp that doubles and then holds a capped delay, jittered so a fleet that lost its sockets together does not retry in lockstep. 403 stops; a 401 that is only a stream conflict retries once after about 40 seconds on the same creds, and a genuine logout or a second 401 stops, 440 backs off for 30 to 60 seconds so it does not fight another client, and a DNS fallback asks over HTTPS when the system resolver fails.
 
 ### Measured memory
 
@@ -168,7 +168,7 @@ The full route list, with a worked example for each group, is in [docs/api.md](d
 
 | code | meaning | what the framework does |
 |---|---|---|
-| `401` | logged out, the credentials are dead | stops, does not reconnect |
+| `401` | logged out, or a stream conflict when another socket uses the same creds | a conflict retries once after about 40 seconds on the same creds; a genuine logout or a second 401 stops, the folder stays on disk |
 | `403` | forbidden, the account may not connect | stops, does not reconnect |
 | `408` | timed out, usually the network or the resolver | reconnects on the jittered ramp |
 | `428` | Baileys' own connection closed, an ordinary closed socket | reconnects |
